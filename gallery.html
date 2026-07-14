@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Примеры кадров — Ракурс</title>
+  <script>
+    // Set the theme before first paint (stored choice, else system) to avoid a flash.
+    (function () {
+      try {
+        var t = localStorage.getItem('rakurs_theme');
+        if (!t) t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --ink: #1c1a17;
+      --muted: #6f6a63;
+      --paper: #f7f4ef;
+      --card: #ffffff;
+      --line: #e6e0d7;
+      --accent: #ef6a4c;
+      --accent-dark: #d4512e;
+      --radius: 16px;
+      --shadow: 0 1px 2px rgba(28,26,23,.04), 0 12px 32px rgba(28,26,23,.06);
+    }
+
+    /* ---------- Dark theme (warm, keeps the coral accent) ---------- */
+    :root[data-theme="dark"] {
+      --ink: #f2ede5;
+      --muted: #a39c90;
+      --paper: #17140f;
+      --card: #211d16;
+      --line: #38322a;
+      --shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 34px rgba(0,0,0,.5);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --ink: #f2ede5;
+        --muted: #a39c90;
+        --paper: #17140f;
+        --card: #211d16;
+        --line: #38322a;
+        --shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 34px rgba(0,0,0,.5);
+      }
+    }
+    :root[data-theme="dark"] header { background: rgba(23,20,15,.82); }
+
+    /* theme toggle button */
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+    .theme-toggle {
+      width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+      border: 1px solid var(--line); background: var(--card); color: var(--ink);
+      font-size: 17px; line-height: 1; display: grid; place-items: center;
+      transition: border-color .15s, background .15s, transform .12s;
+    }
+    .theme-toggle:hover { border-color: var(--accent); transform: translateY(-1px); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink); background: var(--paper); line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+    /* ---------- Header (matches the main site) ---------- */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(247,244,239,.85);
+      -webkit-backdrop-filter: saturate(180%) blur(12px);
+      backdrop-filter: saturate(180%) blur(12px);
+      border-bottom: 1px solid var(--line);
+      will-change: transform;
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
+    .brand .dot { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 18px; }
+    .brand small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+    .nav-links { display: flex; gap: 28px; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 15px; transition: color .15s; position: relative; }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links a.active { color: var(--accent-dark); }
+    .nav-links a.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 2px; background: var(--accent); border-radius: 2px; }
+    @media (max-width: 760px) { .nav-links { display: none; } }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      text-decoration: none; font-weight: 600; font-size: 15px;
+      padding: 11px 20px; border-radius: 999px; cursor: pointer;
+      transition: transform .12s ease, background .15s;
+    }
+    .btn-select { background: var(--accent); color: #fff; box-shadow: 0 6px 16px rgba(200,98,47,.25); }
+    .btn-select:hover { background: var(--accent-dark); transform: translateY(-1px); }
+
+    /* ---------- Intro ---------- */
+    .intro { padding: 56px 0 30px; text-align: center; }
+    .eyebrow { display: inline-block; font-size: 14px; font-weight: 600; color: var(--accent-dark); background: rgba(200,98,47,.1); padding: 6px 14px; border-radius: 999px; margin-bottom: 18px; }
+    .intro h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.08; letter-spacing: -.025em; font-weight: 800; margin-bottom: 14px; }
+    .intro p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 0 auto; }
+
+    /* ---------- Viewfinder ---------- */
+    .stage { max-width: 940px; margin: 8px auto 0; }
+    .viewfinder {
+      position: relative; aspect-ratio: 4 / 3; background: #0b0b0c;
+      border-radius: 10px; overflow: hidden; box-shadow: var(--shadow);
+      user-select: none;
+    }
+    .viewfinder img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* readability scrim */
+    .vf-scrim { position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(0,0,0,.42), transparent 20%, transparent 66%, rgba(0,0,0,.55)); }
+
+    /* rule-of-thirds grid */
+    .vf-grid { position: absolute; inset: 0; pointer-events: none; opacity: .55;
+      background-image:
+        linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.6) calc(33.33% - 1px), rgba(255,255,255,.6) 33.33%, transparent 33.33%, transparent calc(66.66% - 1px), rgba(255,255,255,.6) calc(66.66% - 1px), rgba(255,255,255,.6) 66.66%, transparent 66.66%),
+        linear-gradient(0deg,  transparent calc(33.33% - 1px), rgba(255,255,255,.6) calc(33.33% - 1px), rgba(255,255,255,.6) 33.33%, transparent 33.33%, transparent calc(66.66% - 1px), rgba(255,255,255,.6) calc(66.66% - 1px), rgba(255,255,255,.6) 66.66%, transparent 66.66%);
+    }
+
+    /* corner framing brackets */
+    .vf-corner { position: absolute; width: 34px; height: 34px; border: 2px solid rgba(255,255,255,.9); pointer-events: none; }
+    .vf-corner.tl { top: 16px; left: 16px; border-right: 0; border-bottom: 0; }
+    .vf-corner.tr { top: 16px; right: 16px; border-left: 0; border-bottom: 0; }
+    .vf-corner.bl { bottom: 16px; left: 16px; border-right: 0; border-top: 0; }
+    .vf-corner.br { bottom: 16px; right: 16px; border-left: 0; border-top: 0; }
+
+    /* centre AF reticle */
+    .vf-reticle { position: absolute; top: 50%; left: 50%; width: 62px; height: 62px; transform: translate(-50%,-50%); border: 1px solid rgba(255,255,255,.45); pointer-events: none; }
+    .vf-reticle::before, .vf-reticle::after { content: ""; position: absolute; background: rgba(255,255,255,.9); }
+    .vf-reticle::before { left: 50%; top: 36%; width: 1.5px; height: 28%; transform: translateX(-50%); }
+    .vf-reticle::after  { top: 50%; left: 36%; height: 1.5px; width: 28%; transform: translateY(-50%); }
+
+    /* focus-lock feedback: reticle + AF label go green when the shot is sharp */
+    #vfImg { transition: filter .12s ease-out; }
+    .vf-af.lock { color: #37d67a; }
+    .viewfinder.focus-lock .vf-reticle { border-color: rgba(55,214,122,.9); }
+    .viewfinder.focus-lock .vf-reticle::before,
+    .viewfinder.focus-lock .vf-reticle::after { background: rgba(55,214,122,.95); }
+
+    /* ---------- Light / focus controls ---------- */
+    .vf-panel { display: flex; gap: 20px; max-width: 940px; margin: 22px auto 0; flex-wrap: wrap; }
+    .ctrl { flex: 1; min-width: 240px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 15px 18px; box-shadow: var(--shadow); }
+    .ctrl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 15px; margin-bottom: 11px; }
+    .ctrl .val { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent-dark); letter-spacing: .04em; }
+    .ctrl input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
+
+    /* top overlay */
+    .vf-top { position: absolute; top: 20px; left: 62px; right: 62px; display: flex; justify-content: space-between; align-items: center;
+      color: #fff; font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; pointer-events: none; }
+    .vf-top .left { display: inline-flex; align-items: center; gap: 16px; }
+    .rec { display: inline-flex; align-items: center; gap: 7px; }
+    .rec .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; animation: blink 1.4s infinite; }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .2; } }
+
+    /* bottom overlay */
+    .vf-bottom { position: absolute; left: 62px; right: 62px; bottom: 20px; color: #fff; pointer-events: none; }
+    .vf-exposure { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; opacity: .92; }
+    .vf-caption { font-size: 16px; margin-top: 7px; text-shadow: 0 1px 4px rgba(0,0,0,.55); max-width: 80%; }
+
+    /* ---------- Controls ---------- */
+    .vf-controls { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 24px; }
+    .vf-nav-btn {
+      width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+      background: var(--card); border: 1.5px solid var(--line); color: var(--ink);
+      font-size: 20px; display: grid; place-items: center;
+      transition: border-color .15s, background .15s, transform .12s;
+    }
+    .vf-nav-btn:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
+    .vf-counter { font-weight: 700; font-size: 15px; min-width: 64px; text-align: center; letter-spacing: .04em; }
+
+    .thumbs { display: flex; gap: 10px; margin: 22px auto 0; flex-wrap: wrap; justify-content: center; max-width: 720px; }
+    .thumb { width: 92px; height: 69px; border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid transparent; opacity: .55; transition: opacity .15s, border-color .15s, transform .12s; padding: 0; background: none; }
+    .thumb:hover { opacity: .85; transform: translateY(-1px); }
+    .thumb.active { opacity: 1; border-color: var(--accent); }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .back-cta { text-align: center; padding: 44px 0 8px; }
+    .back-cta a { color: var(--accent-dark); font-weight: 600; text-decoration: none; }
+    .back-cta a:hover { text-decoration: underline; }
+
+    footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; text-align: center; }
+    footer .disc { max-width: 620px; margin: 0 auto 12px; font-size: 12.5px; opacity: .8; }
+
+    @media (max-width: 560px) {
+      .vf-top, .vf-bottom { left: 44px; right: 44px; }
+      .vf-caption { max-width: 100%; font-size: 14px; }
+      .thumb { width: 72px; height: 54px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Header ===== -->
+  <header>
+    <div class="wrap nav">
+      <a href="index.html" class="brand">
+        <span class="dot">◉</span>
+        <span>Ракурс<small>онлайн-школа фотографии</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html#courses">Курсы и цены</a>
+        <a href="index.html#tariffs">Тарифы</a>
+        <a href="index.html#conditions">Условия</a>
+        <a href="gallery.html" class="active">Примеры</a>
+        <a href="index.html#contacts">Контакты</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Тёмная тема">☾</button>
+        <a href="index.html#courses" class="btn btn-select">Выбрать курс</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Intro ===== -->
+  <section class="intro">
+    <div class="wrap">
+      <span class="eyebrow">Смотрим в видоискатель</span>
+      <h1>Примеры кадров</h1>
+      <p>Обычные снимки на телефон и камеру. Наведи, поймай свет, проверь горизонт — и жми.</p>
+    </div>
+  </section>
+
+  <!-- ===== Viewfinder ===== -->
+  <div class="wrap">
+    <div class="stage">
+      <div class="viewfinder" id="viewfinder">
+        <img id="vfImg" src="pics/1.jpeg" alt="Пример кадра">
+        <div class="vf-scrim"></div>
+        <div class="vf-grid"></div>
+        <div class="vf-corner tl"></div>
+        <div class="vf-corner tr"></div>
+        <div class="vf-corner bl"></div>
+        <div class="vf-corner br"></div>
+        <div class="vf-reticle"></div>
+        <div class="vf-top">
+          <span class="left"><span class="rec"><span class="dot"></span>REC</span><span class="vf-af" id="vfAf">AF‑C</span></span>
+          <span id="vfMode">4:3 · 26 mm</span>
+        </div>
+        <div class="vf-bottom">
+          <div class="vf-exposure" id="vfExposure">ISO 100 · f/8 · 1/500</div>
+          <div class="vf-caption" id="vfCaption">Камни на переднем плане и ровный горизонт. Снято на телефон.</div>
+        </div>
+      </div>
+
+      <div class="vf-panel">
+        <div class="ctrl">
+          <label for="lightRange">☀ Свет <span class="val" id="lightVal">EV +0.0</span></label>
+          <input type="range" id="lightRange" min="-100" max="100" value="0" aria-label="Свет">
+        </div>
+        <div class="ctrl">
+          <label for="focusRange">◎ Фокус <span class="val" id="focusVal">резко</span></label>
+          <input type="range" id="focusRange" min="0" max="100" value="100" aria-label="Фокус">
+        </div>
+      </div>
+
+      <div class="vf-controls">
+        <button class="vf-nav-btn" id="prevBtn" type="button" aria-label="Предыдущий кадр">‹</button>
+        <span class="vf-counter" id="vfCounter">1 / 7</span>
+        <button class="vf-nav-btn" id="nextBtn" type="button" aria-label="Следующий кадр">›</button>
+      </div>
+
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </div>
+
+  <div class="back-cta">
+    <a href="index.html#courses">← Выбрать курс и снимать так же</a>
+  </div>
+
+  <!-- ===== Footer ===== -->
+  <footer>
+    <div class="wrap">
+      <p class="disc">Демо-сайт для вебинара. Школа «Ракурс», цены и условия — вымышленные, для демонстрации.</p>
+      <p>© Ракурс — онлайн-школа фотографии</p>
+    </div>
+  </footer>
+
+  <script>
+    // Viewfinder gallery: cycle through the example shots with captions in the school's voice.
+    (function () {
+      var shots = [
+        { src: 'pics/1.jpeg', ev: 'ISO 100 · f/8 · 1/500',  mode: '4:3 · 26 mm', cap: 'Камни на переднем плане и ровный горизонт. Снято на телефон.' },
+        { src: 'pics/2.jpeg', ev: 'ISO 100 · f/11 · 1/640', mode: '4:3 · 52 mm', cap: 'Два лебедя у горизонта. Главное — не спешить и поймать момент.' },
+        { src: 'pics/3.jpeg', ev: 'ISO 100 · f/8 · 1/400',  mode: '4:3 · 24 mm', cap: 'Спокойный залив в ясный день. Простая композиция, много воздуха.' },
+        { src: 'pics/4.jpeg', ev: 'ISO 200 · f/5.6 · 1/125', mode: '4:3 · 28 mm', cap: 'Закат над городом. Такой свет держится пару минут — телефон справится.' },
+        { src: 'pics/5.jpeg', ev: 'ISO 400 · f/4 · 1/160',  mode: '4:3 · 35 mm', cap: 'Пасмурный день — тоже кадр. Мягкий свет, спокойные цвета.' },
+        { src: 'pics/6.jpeg', ev: 'ISO 100 · f/9 · 1/320',  mode: '4:3 · 24 mm', cap: 'Сосны и сухое дерево. Снимаешь снизу вверх — небо становится главным.' },
+        { src: 'pics/7.jpeg', ev: 'ISO 100 · f/7.1 · 1/500', mode: '4:3 · 50 mm', cap: 'Поле маков. Красное на зелёном — цвет делает всю работу.' }
+      ];
+
+      var img = document.getElementById('vfImg');
+      var ev = document.getElementById('vfExposure');
+      var cap = document.getElementById('vfCaption');
+      var mode = document.getElementById('vfMode');
+      var counter = document.getElementById('vfCounter');
+      var thumbsBox = document.getElementById('thumbs');
+      var viewfinder = document.getElementById('viewfinder');
+      var afLabel = document.getElementById('vfAf');
+      var lightRange = document.getElementById('lightRange');
+      var focusRange = document.getElementById('focusRange');
+      var lightVal = document.getElementById('lightVal');
+      var focusVal = document.getElementById('focusVal');
+      var idx = 0;
+      var light = 0;    // -100..100 — exposure compensation ("свет")
+      var focus = 100;  // 0 (soft) .. 100 (sharp) — focus
+
+      function evString() {
+        var n = light / 50; // -2.0 .. +2.0
+        return 'EV ' + (n >= 0 ? '+' : '') + n.toFixed(1);
+      }
+
+      // "Свет" changes brightness/contrast/saturation; "Фокус" changes blur.
+      function applyLook() {
+        var brightness = 1 + light / 200;            // 0.5 .. 1.5
+        var contrast   = 1 + Math.abs(light) / 500;
+        var saturate   = 1 + light / 500;
+        var blur       = (100 - focus) / 100 * 8;    // 0px (sharp) .. 8px (soft)
+        img.style.filter = 'brightness(' + brightness.toFixed(3) + ') contrast(' + contrast.toFixed(3) +
+                           ') saturate(' + saturate.toFixed(3) + ') blur(' + blur.toFixed(2) + 'px)';
+        var locked = focus >= 92;
+        viewfinder.classList.toggle('focus-lock', locked);
+        afLabel.textContent = locked ? 'AF LOCK' : 'AF‑C';
+        afLabel.classList.toggle('lock', locked);
+        lightVal.textContent = evString();
+        focusVal.textContent = focus >= 92 ? 'резко' : (focus >= 50 ? 'мягко' : 'размыто');
+      }
+
+      function renderExposure() {
+        ev.textContent = shots[idx].ev + ' · ' + evString();
+      }
+
+      lightRange.addEventListener('input', function () { light = +lightRange.value; applyLook(); renderExposure(); });
+      focusRange.addEventListener('input', function () { focus = +focusRange.value; applyLook(); });
+
+      // build thumbnails
+      shots.forEach(function (s, i) {
+        var b = document.createElement('button');
+        b.className = 'thumb' + (i === 0 ? ' active' : '');
+        b.type = 'button';
+        b.setAttribute('aria-label', 'Кадр ' + (i + 1));
+        var t = document.createElement('img');
+        t.src = s.src; t.alt = '';
+        b.appendChild(t);
+        b.addEventListener('click', function () { show(i); });
+        thumbsBox.appendChild(b);
+      });
+      var thumbEls = thumbsBox.querySelectorAll('.thumb');
+
+      function show(i) {
+        idx = (i + shots.length) % shots.length;
+        var s = shots[idx];
+        img.src = s.src;
+        renderExposure();
+        cap.textContent = s.cap;
+        mode.textContent = s.mode;
+        counter.textContent = (idx + 1) + ' / ' + shots.length;
+        thumbEls.forEach(function (el, k) { el.classList.toggle('active', k === idx); });
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () { show(idx - 1); });
+      document.getElementById('nextBtn').addEventListener('click', function () { show(idx + 1); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') show(idx - 1);
+        else if (e.key === 'ArrowRight') show(idx + 1);
+      });
+
+      show(0);
+      applyLook();
+    })();
+  </script>
+
+  <script>
+    // Theme toggle: flip data-theme and remember the choice.
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      if (!btn) return;
+      function paint() {
+        var dark = root.getAttribute('data-theme') === 'dark';
+        btn.textContent = dark ? '☀' : '☾';
+        btn.setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+      }
+      paint();
+      btn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('rakurs_theme', next); } catch (e) {}
+        paint();
+      });
+    })();
+  </script>
+
+</body>
+</html>
